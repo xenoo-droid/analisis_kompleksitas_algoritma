@@ -149,19 +149,125 @@ pip install -r requirements.txt
 python main.py                 # interactive menu
 ```
 
-The interactive menu covers the five required features: a main menu, a choice of iterative, recursive or both, the input sizes, a results table, and a chart.
+The interactive menu covers the five required features: a main menu, a choice of iterative, recursive or both, the input sizes, a results table, and a chart. Every feature is also available as a command (see [Demo](#demo)).
 
-The same features are available as commands, for runs that can be repeated exactly:
+### Entering the input size by hand
 
-```bash
-python main.py search RECURSIVE                          # solve the sample puzzle
-python main.py bench --scenario worst                    # n = 1,10,...,100
-python main.py bench --scenario average --sizes 1,100-1000:100 --repeat 5
-python main.py bench --algo recursive --length 4 --no-show
-python main.py bench --help
+Choose `2` in the menu and answer the prompts. The value in parentheses is the default: press Enter to accept it, or type your own value.
+
+```
+Choose [1/2/0] (1): 2
+
+Algorithm [iterative/recursive/both] (both): both
+Scenario [best/average/worst] (average): worst
+Sizes n (n × n grid), e.g. 1,10-100:10 (1,10-100:10): 10,20,30,40
+Word length L (5): 4
+Repetitions per size (3): 3
 ```
 
-Sizes accept single values and ranges written as `start-end:step`, for example `1,10-100:10`. Each run saves a CSV of the timings and a PNG of the chart to `results/`.
+| Prompt | What it sets | Accepts |
+|---|---|---|
+| Algorithm | which version(s) to time | `iterative`, `recursive`, `both` |
+| Scenario | how the test grids are built | `best`, `average`, `worst` |
+| Sizes n | the grid sides to test, one run per size | see the size syntax below |
+| Word length L | letters in the searched word | 1 to 20 |
+| Repetitions per size | runs per size; the fastest is kept | 1 to 100 |
+
+On the command line the same values are `--algo`, `--scenario`, `--sizes`, `--length` and `--repeat`.
+
+### Size syntax
+
+| You type | Sizes tested |
+|---|---|
+| `50` | 50 (one 50 × 50 grid) |
+| `10,20,50` | 10, 20, 50 |
+| `10-100:10` | 10, 20, 30, …, 100 (`start-end:step`) |
+| `10-20` | 10, 11, 12, …, 20 (no step means every size) |
+| `1,10-100:10` | 1, 10, 20, …, 100 (lists and ranges can be mixed) |
+| `100, 10, 10` | 10, 100 (spaces are ignored, sizes are sorted and duplicates dropped) |
+
+Sizes must be whole numbers of at least 1, and a range must go from small to large. A wrong answer is not fatal: the app explains the problem and asks again.
+
+```
+Sizes n (n × n grid), e.g. 1,10-100:10 (1,10-100:10): 0
+  sizes must be whole numbers >= 1
+Sizes n (n × n grid), e.g. 1,10-100:10 (1,10-100:10): 10-x
+  cannot read '10-x', use e.g. 1,10-100:10
+Sizes n (n × n grid), e.g. 1,10-100:10 (1,10-100:10): 10-50:10
+```
+
+### How large can n be?
+
+Running time depends heavily on the scenario. The times below are for the default sizes (L = 5, 3 runs per size, both algorithms) on the laptop used for the [Results](#results).
+
+| Scenario | Default sizes | Time for the default run | Rule of thumb |
+|---|---|---|---|
+| Best | 1, 100, …, 1000 | a few seconds, mostly building the grids | the search does not depend on n, but building an n × n grid does, so very large n still takes a while |
+| Average | 1, 100, …, 1000 | a few seconds | time grows with n²: doubling n takes about 4× as long |
+| Worst | 1, 10, …, 100 | about 20 seconds | time grows with n² and 3^L: keep n ≤ 100 at L = 5; each extra letter makes it about 3× slower |
+
+If a run takes too long, press Ctrl+C to stop it.
+
+### Demo
+
+**1. Quick check (a few seconds).** A small worst-case run, enough to see every part of the output:
+
+```bash
+python main.py bench --scenario worst --sizes 10,20,30,40 --length 4 --no-show
+```
+
+Example output from a test run (your times will differ):
+
+```
+Running time: worst case, L = 4, fastest of 3 run(s)
+╭────┬────────────────┬────────────────┬─────────────────╮
+│  n │ Iterative (ms) │ Recursive (ms) │ Faster          │
+├────┼────────────────┼────────────────┼─────────────────┤
+│ 10 │         1.9312 │         1.2453 │ recursive ×1.55 │
+│ 20 │         8.0903 │         5.3361 │ recursive ×1.52 │
+│ 30 │        19.5343 │        12.9005 │ recursive ×1.51 │
+│ 40 │        34.5040 │        24.9686 │ recursive ×1.38 │
+╰────┴────────────────┴────────────────┴─────────────────╯
+Recursive was faster on 4 of 4 sizes; median: recursive ×1.52 faster.
+Complexity class from the data
+╭───────────┬───────────┬─────────────┬──────────────┬────────╮
+│ Algorithm │ Theory    │ Empirical k │ Fitted model │     R² │
+├───────────┼───────────┼─────────────┼──────────────┼────────┤
+│ Iterative │ O(n²·3^L) │        2.09 │ 0.0215·n² ms │ 0.9994 │
+│ Recursive │ O(n²·3^L) │        2.16 │ 0.0152·n² ms │ 0.9949 │
+╰───────────┴───────────┴─────────────┴──────────────┴────────╯
+k = slope of log t vs log n (n > 1). With L fixed, theory
+O(n²·3^L) predicts k ≈ 2.
+╭─ Saved ──────────────────────────────╮
+│ results/worst_L4_20261208-155454.csv │
+│ results/worst_L4_20261208-155454.png │
+╰──────────────────────────────────────╯
+```
+
+**2. The runs behind the [Results](#results).** One command per scenario, with the default sizes:
+
+```bash
+python main.py bench --scenario best
+python main.py bench --scenario average
+python main.py bench --scenario worst
+```
+
+**3. Your own sizes.** Examples of custom ranges:
+
+```bash
+python main.py bench --scenario average --sizes 1,50-500:50 --repeat 5
+python main.py bench --scenario best --sizes 1000,1500,2000
+python main.py bench --algo recursive --scenario worst --sizes 5-25:5 --length 6
+```
+
+**4. Solving the sample puzzle.** Menu option `1`, or:
+
+```bash
+python main.py search RECURSIVE
+python main.py search STACK --algo iterative
+```
+
+Each benchmark run saves a CSV of the timings and a PNG of the chart to `results/`. Add `--no-show` to skip opening the chart window, and see `python main.py bench --help` for every option.
 
 ## Limitations
 
